@@ -327,15 +327,15 @@ foreign import capi unsafe "HsUnix.h mknod"
 -- -----------------------------------------------------------------------------
 -- Hard links
 
--- | @createLink old new@ creates a new path, @new@, linked to an existing file,
--- @old@.
+-- | @createLink target linkname@ creates a new path, @linkname@, linked to an
+-- existing file, @target@.
 --
 -- Note: calls @link@.
 createLink :: PosixPath -> PosixPath -> IO ()
-createLink name1 name2 =
-  withFilePath name1 $ \s1 ->
-  withFilePath name2 $ \s2 ->
-  throwErrnoTwoPathsIfMinus1_ "createLink" name1 name2 (c_link s1 s2)
+createLink target linkname =
+  withFilePath target $ \s1 ->
+  withFilePath linkname $ \s2 ->
+  throwErrnoTwoPathsIfMinus1_ "createLink" linkname target (c_link s1 s2)
 
 -- | @removeLink path@ removes the link named @path@.
 --
@@ -348,18 +348,18 @@ removeLink name =
 -- -----------------------------------------------------------------------------
 -- Symbolic Links
 
--- | @createSymbolicLink file1 file2@ creates a symbolic link named @file2@
--- which points to the file @file1@.
+-- | @createSymbolicLink target linkname@ creates a symbolic link named
+-- @linkname@ which points to the file @target@.
 --
 -- Symbolic links are interpreted at run-time as if the contents of the link
 -- had been substituted into the path being followed to find a file or directory.
 --
 -- Note: calls @symlink@.
 createSymbolicLink :: PosixPath -> PosixPath -> IO ()
-createSymbolicLink name1 name2 =
-  withFilePath name1 $ \s1 ->
-  withFilePath name2 $ \s2 ->
-  throwErrnoTwoPathsIfMinus1_ "createSymbolicLink" name1 name2 (c_symlink s1 s2)
+createSymbolicLink target linkname =
+  withFilePath target $ \s1 ->
+  withFilePath linkname $ \s2 ->
+  throwErrnoTwoPathsIfMinus1_ "createSymbolicLink" linkname target (c_symlink s1 s2)
 
 foreign import ccall unsafe "symlink"
   c_symlink :: CString -> CString -> IO CInt
@@ -394,10 +394,10 @@ foreign import ccall unsafe "readlink"
 --
 -- Note: calls @rename@.
 rename :: PosixPath -> PosixPath -> IO ()
-rename name1 name2 =
-  withFilePath name1 $ \s1 ->
-  withFilePath name2 $ \s2 ->
-  throwErrnoTwoPathsIfMinus1_ "rename" name1 name2 (c_rename s1 s2)
+rename oldPath newPath =
+  withFilePath oldPath $ \s1 ->
+  withFilePath newPath $ \s2 ->
+  throwErrnoTwoPathsIfMinus1_ "rename" oldPath newPath (c_rename s1 s2)
 
 foreign import ccall unsafe "rename"
    c_rename :: CString -> CString -> IO CInt

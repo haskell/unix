@@ -181,10 +181,12 @@ import GHC.IO.Exception ( unsupportedOperation )
 
 -- throwErrnoTwoPathsIfMinus1_
 --
--- | For operations that require two paths (e.g., renaming a file)
+-- | For operations that require two paths (e.g., renaming or linking a file).
+-- Records @path1@ as the exception filename ('System.IO.Error.ioeGetFileName')
+-- and includes @path2@ in the error location.
 throwErrnoTwoPathsIfMinus1_ :: (Eq a, Num a) => String -> FilePath -> FilePath -> IO a -> IO ()
 throwErrnoTwoPathsIfMinus1_ loc path1 path2 =
-  throwErrnoIfMinus1_ (loc <> " '" <> path1 <> "' to '" <> path2 <> "'")
+  throwErrnoPathIfMinus1_ (loc <> " to '" <> path2 <> "'") path1
 
 -- -----------------------------------------------------------------------------
 -- chmod()
@@ -333,15 +335,15 @@ foreign import capi unsafe "HsUnix.h mknod"
 -- -----------------------------------------------------------------------------
 -- Hard links
 
--- | @createLink old new@ creates a new path, @new@, linked to an existing file,
--- @old@.
+-- | @createLink target linkname@ creates a new path, @linkname@, linked to an
+-- existing file, @target@.
 --
 -- Note: calls @link@.
 createLink :: FilePath -> FilePath -> IO ()
-createLink name1 name2 =
-  withFilePath name1 $ \s1 ->
-  withFilePath name2 $ \s2 ->
-  throwErrnoTwoPathsIfMinus1_ "createLink" name1 name2 (c_link s1 s2)
+createLink target linkname =
+  withFilePath target $ \s1 ->
+  withFilePath linkname $ \s2 ->
+  throwErrnoTwoPathsIfMinus1_ "createLink" linkname target (c_link s1 s2)
 
 -- | @removeLink path@ removes the link named @path@.
 --
@@ -354,18 +356,18 @@ removeLink name =
 -- -----------------------------------------------------------------------------
 -- Symbolic Links
 
--- | @createSymbolicLink name1 name2@ creates a symbolic link named @name2@
--- which points to the file @name1@.
+-- | @createSymbolicLink target linkname@ creates a symbolic link named
+-- @linkname@ which points to the file @target@.
 --
 -- Symbolic links are interpreted at run-time as if the contents of the link
 -- had been substituted into the path being followed to find a file or directory.
 --
 -- Note: calls @symlink@.
 createSymbolicLink :: FilePath -> FilePath -> IO ()
-createSymbolicLink name1 name2 =
-  withFilePath name1 $ \s1 ->
-  withFilePath name2 $ \s2 ->
-  throwErrnoTwoPathsIfMinus1_ "createSymbolicLink" name1 name2 (c_symlink s1 s2)
+createSymbolicLink target linkname =
+  withFilePath target $ \s1 ->
+  withFilePath linkname $ \s2 ->
+  throwErrnoTwoPathsIfMinus1_ "createSymbolicLink" linkname target (c_symlink s1 s2)
 
 foreign import ccall unsafe "symlink"
   c_symlink :: CString -> CString -> IO CInt
@@ -400,10 +402,10 @@ foreign import ccall unsafe "readlink"
 --
 -- Note: calls @rename@.
 rename :: FilePath -> FilePath -> IO ()
-rename name1 name2 =
-  withFilePath name1 $ \s1 ->
-  withFilePath name2 $ \s2 ->
-  throwErrnoTwoPathsIfMinus1_  "rename" name1 name2 (c_rename s1 s2)
+rename oldPath newPath =
+  withFilePath oldPath $ \s1 ->
+  withFilePath newPath $ \s2 ->
+  throwErrnoTwoPathsIfMinus1_ "rename" oldPath newPath (c_rename s1 s2)
 
 foreign import ccall unsafe "rename"
    c_rename :: CString -> CString -> IO CInt

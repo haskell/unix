@@ -13,14 +13,18 @@ import Control.Concurrent
 import qualified Control.Exception as E
 import Control.Monad
 import qualified Data.ByteString as B
+import qualified Data.ByteString.Char8 as BC
 import qualified Data.ByteString.Short as Sh
 import Data.List (sort)
 import System.Exit
 import System.IO
+import System.IO.Error (ioeGetFileName, ioeGetLocation)
 import System.OsString.Internal.Types
 import System.Posix
 import qualified System.Posix.Env.ByteString as ByteString
 import qualified System.Posix.ByteString.FilePath as BSFP
+import qualified System.Posix.Files.ByteString as BSFiles
+import qualified System.Posix.Files.PosixString as PSFiles
 import qualified System.Posix.PosixPath.FilePath as PPFP
 import Test.Tasty
 import Test.Tasty.HUnit
@@ -62,6 +66,7 @@ main = defaultMain $ testGroup "All"
     , posix010                     -- JS: missing "sysconf"
     , emptyDirStream
     , nonEmptyDirStream
+    , testTwoPathErrors
     ]
 #endif
   , testWithFilePath
@@ -283,6 +288,44 @@ emptyDirStream = testCase "emptyDirStream" ReadDirStream.emptyDirStream
 
 nonEmptyDirStream :: TestTree
 nonEmptyDirStream = testCase "nonEmptyDirStream" ReadDirStream.nonEmptyDirStream
+
+testTwoPathErrors :: TestTree
+testTwoPathErrors = testGroup "two-path IOErrors"
+  [ testCase "FilePath" $ do
+      assertIOError (createLink target linkname) (Just linkname) ("createLink to '" ++ target ++ "'")
+      assertIOError (createSymbolicLink target linkname) (Just linkname) ("createSymbolicLink to '" ++ target ++ "'")
+      assertIOError (rename old new) (Just old) ("rename to '" ++ new ++ "'")
+  , testCase "ByteString" $ do
+      assertIOError (BSFiles.createLink targetBS linknameBS) (Just linkname) ("createLink to '" ++ target ++ "'")
+      assertIOError (BSFiles.createSymbolicLink targetBS linknameBS) (Just linkname) ("createSymbolicLink to '" ++ target ++ "'")
+      assertIOError (BSFiles.rename oldBS newBS) (Just old) ("rename to '" ++ new ++ "'")
+  , testCase "PosixString" $ do
+      assertIOError (PSFiles.createLink targetPS linknamePS) (Just linkname) ("createLink to '" ++ target ++ "'")
+      assertIOError (PSFiles.createSymbolicLink targetPS linknamePS) (Just linkname) ("createSymbolicLink to '" ++ target ++ "'")
+      assertIOError (PSFiles.rename oldPS newPS) (Just old) ("rename to '" ++ new ++ "'")
+  ]
+  where
+    target   = "nonexistent-dir-unix-test/target"
+    linkname = "nonexistent-dir-unix-test/link"
+    old      = "nonexistent-dir-unix-test/old"
+    new      = "nonexistent-dir-unix-test/new"
+    targetBS   = BC.pack target
+    linknameBS = BC.pack linkname
+    oldBS      = BC.pack old
+    newBS      = BC.pack new
+    targetPS   = PosixString (Sh.toShort targetBS)
+    linknamePS = PosixString (Sh.toShort linknameBS)
+    oldPS      = PosixString (Sh.toShort oldBS)
+    newPS      = PosixString (Sh.toShort newBS)
+
+    assertIOError :: IO () -> Maybe FilePath -> String -> Assertion
+    assertIOError act expectedFile expectedLoc = do
+      res <- E.try act
+      case res of
+        Left (e :: E.IOException) -> do
+          ioeGetFileName e @?= expectedFile
+          ioeGetLocation e @?= expectedLoc
+        Right () -> assertFailure "expected IOException"
 
 -------------------------------------------------------------------------------
 -- Utils
