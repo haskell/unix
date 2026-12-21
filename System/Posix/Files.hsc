@@ -402,10 +402,10 @@ foreign import ccall unsafe "readlink"
 --
 -- Note: calls @rename@.
 rename :: FilePath -> FilePath -> IO ()
-rename old new =
-  withFilePath old $ \s1 ->
-  withFilePath new $ \s2 ->
-  throwErrnoTwoPathsIfMinus1_ "rename" old new (c_rename s1 s2)
+rename oldPath newPath =
+  withFilePath oldPath $ \s1 ->
+  withFilePath newPath $ \s2 ->
+  throwErrnoTwoPathsIfMinus1_ "rename" oldPath newPath (c_rename s1 s2)
 
 foreign import ccall unsafe "rename"
    c_rename :: CString -> CString -> IO CInt
