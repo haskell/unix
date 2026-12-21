@@ -133,13 +133,17 @@ throwErrnoPathIfMinus1 = throwErrnoPathIf (== -1)
 throwErrnoPathIfMinus1_ :: (Eq a, Num a) => String -> RawFilePath -> IO a -> IO ()
 throwErrnoPathIfMinus1_  = throwErrnoPathIf_ (== -1)
 
--- | as 'throwErrnoTwoPathsIfMinus1_', but exceptions include two paths when appropriate.
+-- | As 'throwErrnoPathIfMinus1_', recording @path1@ as the exception filename
+-- ('ioe_filename') and including @path2@ in the error location.
 --
 throwErrnoTwoPathsIfMinus1_ :: (Eq a, Num a) => String -> RawFilePath -> RawFilePath -> IO a -> IO ()
-throwErrnoTwoPathsIfMinus1_  loc path1 path2 action = do
-    path1' <- either (const (BC.unpack path1)) id <$> try @IOException (decodeWithBasePosix path1)
-    path2' <- either (const (BC.unpack path2)) id <$> try @IOException (decodeWithBasePosix path2)
-    throwErrnoIfMinus1_ (loc <> " '" <> path1' <> "' to '" <> path2' <> "'") action
+throwErrnoTwoPathsIfMinus1_ loc path1 path2 action = do
+    res <- action
+    when (res == -1) $ do
+      errno <- getErrno
+      path1' <- either (const (BC.unpack path1)) id <$> try @IOException (decodeWithBasePosix path1)
+      path2' <- either (const (BC.unpack path2)) id <$> try @IOException (decodeWithBasePosix path2)
+      ioError (errnoToIOError (loc <> " to '" <> path2' <> "'") errno Nothing (Just path1'))
 
 -- | This mimics the filepath decoder base uses on unix,
 -- with the small distinction that we're not truncating at NUL bytes (because we're not at

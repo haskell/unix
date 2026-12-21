@@ -138,13 +138,17 @@ throwErrnoPathIfMinus1 = throwErrnoPathIf (== -1)
 throwErrnoPathIfMinus1_ :: (Eq a, Num a) => String -> PosixPath -> IO a -> IO ()
 throwErrnoPathIfMinus1_  = throwErrnoPathIf_ (== -1)
 
--- | as 'throwErrnoTwoPathsIfMinus1_', but exceptions include two paths when appropriate.
+-- | As 'throwErrnoPathIfMinus1_', recording @path1@ as the exception filename
+-- ('ioe_filename') and including @path2@ in the error location.
 --
 throwErrnoTwoPathsIfMinus1_ :: (Eq a, Num a) => String -> PosixPath -> PosixPath -> IO a -> IO ()
 throwErrnoTwoPathsIfMinus1_ loc path1 path2 action = do
-    path1' <- either (const (_toStr path1)) id <$> try @IOException (PS.decodeFS path1)
-    path2' <- either (const (_toStr path2)) id <$> try @IOException (PS.decodeFS path2)
-    throwErrnoIfMinus1_ (loc <> " '" <> path1' <> "' to '" <> path2' <> "'") action
+    res <- action
+    when (res == -1) $ do
+      errno <- getErrno
+      path1' <- either (const (_toStr path1)) id <$> try @IOException (PS.decodeFS path1)
+      path2' <- either (const (_toStr path2)) id <$> try @IOException (PS.decodeFS path2)
+      ioError (errnoToIOError (loc <> " to '" <> path2' <> "'") errno Nothing (Just path1'))
 
 _toStr :: PosixPath -> String
 _toStr = fmap PS.toChar . PS.unpack
