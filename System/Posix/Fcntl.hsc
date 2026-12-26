@@ -72,7 +72,11 @@ data Advice
 fileAdvise :: Fd -> FileOffset -> FileOffset -> Advice -> IO ()
 #if HAVE_POSIX_FADVISE
 fileAdvise fd off len adv = do
-  throwErrnoIfMinus1_ "fileAdvise" (c_posix_fadvise (fromIntegral fd) (fromIntegral off) (fromIntegral len) (packAdvice adv))
+  -- N.B. posix_fadvise returns the error number rather than setting errno
+  ret <- c_posix_fadvise (fromIntegral fd) (fromIntegral off) (fromIntegral len) (packAdvice adv)
+  if ret == 0
+    then pure ()
+    else ioError (errnoToIOError "fileAdvise" (Errno ret) Nothing Nothing)
 
 foreign import capi safe "fcntl.h posix_fadvise"
   c_posix_fadvise :: CInt -> COff -> COff -> CInt -> IO CInt

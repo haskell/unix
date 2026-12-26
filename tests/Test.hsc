@@ -19,6 +19,7 @@ import System.Exit
 import System.IO
 import System.OsString.Internal.Types
 import System.Posix
+import System.Posix.Fcntl (Advice(..), fileAdvise)
 import qualified System.Posix.Env.ByteString as ByteString
 import qualified System.Posix.ByteString.FilePath as BSFP
 import qualified System.Posix.PosixPath.FilePath as PPFP
@@ -62,6 +63,9 @@ main = defaultMain $ testGroup "All"
     , posix010                     -- JS: missing "sysconf"
     , emptyDirStream
     , nonEmptyDirStream
+#if HAVE_POSIX_FADVISE
+    , fileAdvise001
+#endif
     ]
 #endif
   , testWithFilePath
@@ -72,6 +76,15 @@ executeFile001 = testCase "executeFile001" $ do
   actual <- captureStdout $
     executeFile "echo" True ["arg1", "ar   g2"] Nothing
   actual @?= "arg1 ar   g2\n"
+
+#if HAVE_POSIX_FADVISE
+fileAdvise001 :: TestTree
+fileAdvise001 = testCase "fileAdvise001" $ do
+  r <- E.try (fileAdvise (-1) 0 0 AdviceNormal)
+  case r of
+    Left (_ :: E.IOException) -> return ()
+    Right () -> assertFailure "fileAdvise should fail on an invalid Fd"
+#endif
 
 fileExist01 :: TestTree
 fileExist01 = testCase "fileExist01" $ do

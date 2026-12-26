@@ -1,5 +1,9 @@
 # Changelog for [`unix` package](http://hackage.haskell.org/package/unix)
 
+## Unreleased
+
+  * `fileAdvise` now throws an `IOError` when `posix_fadvise(2)` fails, instead of silently ignoring the error
+
 ## 2.8.8.0 *May 2025*
 
   * fix `dirEntType` always returning `UnknownType` wrt [#347](https://github.com/haskell/unix/issues/347) by @sjshuck
